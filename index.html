@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MyoAtlas 3D — Học giải phẫu hệ Cơ & Xương</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="fx"></canvas>
+  <canvas id="c"></canvas>
+  <div id="labels"></div>
+  <div id="selLabel" class="hidden">
+    <span class="dot"></span><span class="line"></span>
+    <div class="pill"><b id="selName"></b><i id="selLatin"></i></div>
+  </div>
+  <div id="tooltip" class="hidden"></div>
+
+  <!-- ===== Thanh vùng cơ thể nhanh (phía trên) ===== -->
+  <div id="regions" aria-label="Phóng nhanh theo vùng">
+    <button data-reg="all" class="on">Toàn thân</button>
+    <button data-reg="head">Đầu &amp; Cổ</button>
+    <button data-reg="torso">Thân mình</button>
+    <button data-reg="arm">Tay</button>
+    <button data-reg="hand">Bàn tay</button>
+    <button data-reg="hip">Hông &amp; Đùi</button>
+    <button data-reg="leg">Cẳng chân</button>
+    <button data-reg="foot">Bàn chân</button>
+  </div>
+
+  <!-- ===== Nút ẩn/hiện 2 thanh thành phần bên ===== -->
+  <button id="hdlLeft" class="edge-hdl left" aria-pressed="true" title="Ẩn / hiện bảng danh sách ([)"><span>◀</span></button>
+  <button id="hdlRight" class="edge-hdl right" aria-pressed="true" title="Ẩn / hiện bảng thông tin (])"><span>▶</span></button>
+
+  <!-- ===== Bảng trái: danh sách Cơ & Xương ===== -->
+  <aside id="left" class="panel">
+    <header class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
+          <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a8a"/><stop offset="1" stop-color="#ffc857"/></linearGradient></defs>
+          <path d="M24 3c6 6 12 8 16 8-1 9-3 17-6 22-3 5-7 9-10 12-3-3-7-7-10-12-3-5-5-13-6-22 4 0 10-2 16-8z" fill="url(#lg)" opacity=".95"/>
+          <path d="M24 10v30M17 16c3 3 5 5 7 5s4-2 7-5M16 25c3 2 5 3 8 3s5-1 8-3" stroke="#1a1f33" stroke-width="2" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1>MyoAtlas <span>3D</span></h1>
+        <p>Giải phẫu Hệ Cơ &amp; Bộ Xương (206 xương)</p>
+      </div>
+    </header>
+
+    <div class="tabs" data-tab="muscle">
+      <button data-tab="muscle" class="on">💪 Hệ Cơ <em id="cntM">0</em></button>
+      <button data-tab="bone">🦴 Hệ Xương <em id="cntB">0</em></button>
+    </div>
+
+    <div class="search">
+      <svg viewBox="0 0 24 24" width="16" height="16"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="search" type="search" placeholder="Tìm cơ hoặc xương (vd: delta, xương đùi…)" autocomplete="off">
+    </div>
+
+    <div class="quick">
+      <button id="btnAll" title="Hiện tất cả các nhóm">Hiện tất cả</button>
+      <button id="btnNone" title="Ẩn tất cả các nhóm">Ẩn tất cả</button>
+      <button id="btnInvert" title="Đảo ngược hiển thị">Đảo</button>
+    </div>
+
+    <div id="groups" class="scroll"></div>
+    <div id="groupsB" class="scroll hidden"></div>
+    <div id="results" class="scroll hidden"></div>
+  </aside>
+
+  <!-- ===== Bảng phải: hiển thị + thông tin ===== -->
+  <aside id="right" class="panel">
+    <section class="card" id="displayCard">
+      <h3>Chế độ hiển thị</h3>
+      <div class="row">
+        <label>Hệ giải phẫu</label>
+        <div class="seg" id="segSystem">
+          <button data-v="both" class="on">Cả hai</button><button data-v="muscle">Chỉ Cơ</button><button data-v="bone">Chỉ Xương</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Kiểu vẽ</label>
+        <div class="seg" id="segStyle">
+          <button data-v="solid" class="on">Đặc</button><button data-v="xray">X‑quang</button><button data-v="wire">Lưới</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Màu sắc</label>
+        <div class="seg" id="segColor">
+          <button data-v="natural" class="on">Tự nhiên</button><button data-v="group">Theo nhóm</button>
+        </div>
+      </div>
+      <div class="row col" id="peelRow">
+        <label>Bóc lớp cơ <em id="peelText">Tất cả các lớp</em></label>
+        <input type="range" id="peel" min="0" max="2" step="1" value="0">
+        <div class="ticks"><span>Nông</span><span>Giữa</span><span>Sâu</span></div>
+      </div>
+      <div class="toggles">
+        <label class="tg"><input type="checkbox" id="optBase" checked><span></span>Thân nền</label>
+        <label class="tg"><input type="checkbox" id="optSkin"><span></span>Da mờ</label>
+        <label class="tg"><input type="checkbox" id="optDim" checked><span></span>Làm mờ phần khác</label>
+        <label class="tg"><input type="checkbox" id="optLabels"><span></span>Hiện nhãn tên</label>
+      </div>
+    </section>
+
+    <section class="card info" id="infoCard">
+      <div id="infoEmpty" class="empty">
+        <div class="hand">👆</div>
+        <h3>Bấm vào một cơ hoặc xương</h3>
+        <p>để xem <b>tên tiếng Việt, tên Latin</b>, đặc điểm giải phẫu, khớp nối và thần kinh chi phối.</p>
+        <ul class="tips">
+          <li><kbd>Kéo chuột trái</kbd> xoay mô hình 360°</li>
+          <li><kbd>Lăn chuột</kbd> phóng to / thu nhỏ tại con trỏ</li>
+          <li><kbd>Kéo chuột phải</kbd> di chuyển góc nhìn</li>
+          <li><kbd>[</kbd> <kbd>]</kbd> hoặc <kbd>F</kbd> ẩn/hiện 2 thanh bên</li>
+        </ul>
+      </div>
+      <div id="infoBody" class="hidden">
+        <div class="chips"><span class="chip" id="infoGroup"></span><span class="chip ghost" id="infoLayer"></span><span class="chip ghost" id="infoSide"></span></div>
+        <h2 id="infoName"></h2>
+        <div class="latin" id="infoLatin"></div>
+        <div class="en" id="infoEn"></div>
+        <dl id="infoDl"></dl>
+        <div class="actions">
+          <button id="actFocus" class="primary">🔍 Phóng tới</button>
+          <button id="actIsolate">◎ Cô lập</button>
+          <button id="actClear">✕ Bỏ chọn</button>
+        </div>
+        <div class="related"><h4>Cùng nhóm</h4><div id="infoRelated" class="chiplist"></div></div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ===== Thanh công cụ dưới ===== -->
+  <nav id="toolbar">
+    <div class="grp" id="viewBtns">
+      <button data-view="front" title="Nhìn từ phía trước (1)">Trước</button>
+      <button data-view="back" title="Nhìn từ phía sau (2)">Sau</button>
+      <button data-view="left" title="Nhìn bên trái mô hình (3)">Trái</button>
+      <button data-view="right" title="Nhìn bên phải mô hình (4)">Phải</button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <button id="zoomOut" title="Thu nhỏ (−)" class="ico">−</button>
+      <button id="zoomIn" title="Phóng to (+)" class="ico">+</button>
+      <button id="btnReset" title="Đặt lại góc nhìn (R)">⟲ Đặt lại</button>
+      <button id="btnRotate" title="Tự động xoay (Space)">⟳ Tự xoay</button>
+      <button id="btnFocusMode" title="Ẩn / hiện cả 2 thanh bên để nhìn rộng hơn (F)">⛶ Mở rộng</button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <button id="btnQuiz" class="quizbtn" title="Chế độ kiểm tra (Q)">🎯 Kiểm tra</button>
+      <button id="btnHelp" class="ico" title="Hướng dẫn &amp; Nguồn (?)">?</button>
+    </div>
+  </nav>
+
+  <!-- ===== Kiểm tra ===== -->
+  <div id="quiz" class="hidden">
+    <div class="q-top">
+      <span class="q-title" id="qTitle">Tìm cơ này trên mô hình</span>
+      <span class="q-score">Điểm <b id="qScore">0</b>/<b id="qTotal">0</b> · Chuỗi <b id="qStreak">0</b> 🔥</span>
+    </div>
+    <div class="q-name" id="qName"></div>
+    <div class="q-latin" id="qLatin"></div>
+    <div class="q-actions">
+      <button id="qHint">💡 Gợi ý</button>
+      <button id="qSkip">⏭ Bỏ qua</button>
+      <button id="qExit">Thoát</button>
+    </div>
+  </div>
+  <div id="toast" class="hidden"></div>
+
+  <button id="toggleLeft" class="drawer-btn left" aria-label="Danh sách">☰ Cơ &amp; Xương</button>
+  <button id="toggleRight" class="drawer-btn right" aria-label="Thông tin">ⓘ Thông tin</button>
+
+  <!-- Hướng dẫn -->
+  <div id="help" class="hidden">
+    <div class="help-box">
+      <h2>Hướng dẫn sử dụng &amp; Nguồn giải phẫu</h2>
+      <div class="help-grid">
+        <div><b>Xoay &amp; Phóng to</b><span>Kéo chuột trái xoay · Lăn chuột zoom · Kéo chuột phải di chuyển</span></div>
+        <div><b>Ẩn/hiện 2 thanh bên</b><span>Bấm nút ◀ / ▶ ở mép bảng, nút ⛶ Mở rộng, hoặc phím [ ] F</span></div>
+        <div><b>Cơ &amp; Xương (206 xương)</b><span>Chuyển giữa Cả hai / Chỉ Cơ / Chỉ Xương ở bảng phải; dùng thanh vùng phía trên để xem nhanh Bàn tay, Bàn chân, Đầu…</span></div>
+        <div><b>Bóc lớp &amp; Kiểm tra</b><span>Kéo thanh Bóc lớp để gỡ dần cơ nông → sâu; bấm 🎯 Kiểm tra để luyện nhớ tên cơ và xương</span></div>
+      </div>
+      <p class="note"><b>Thuật ngữ &amp; độ đầy đủ:</b> Tên tiếng Việt, nguyên ủy, bám tận, chức năng và thần kinh đối chiếu theo hệ thống thuật ngữ giáo trình <i>Giải phẫu học</i> (NXB Y học / ĐH Y Hà Nội theo khung Bộ Y tế) kết hợp chuẩn quốc tế <i>Terminologia Anatomica</i>, <i>Gray's Anatomy</i> và <i>Moore</i>. Bộ xương gồm đủ 206 xương người trưởng thành (117 mục chọn, trong đó 6 xương con tai giữa nằm trong 2 xương thái dương); hệ cơ gồm 141 mục cơ trọng tâm phủ 13 vùng cơ thể (bao gồm bàn tay và bàn chân). Hình học 3D mang tính trực quan hóa phục vụ học tập.</p>
+      <button id="helpClose" class="primary">Bắt đầu học</button>
+    </div>
+  </div>
+
+  <div id="loader"><div class="spin"></div><p>Đang dựng mô hình Cơ &amp; Xương 3D…</p></div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/builder.js"></script>
+<script src="js/body.js"></script>
+<script src="js/bone_info.js"></script>
+<script src="js/bones.js"></script>
+<script src="js/muscles.js"></script>
+<script src="js/muscles_extra.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
